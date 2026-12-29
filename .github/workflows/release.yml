@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip; python -m pip install "flask>=3.0" "pyinstaller>=6.0"
+
+      - name: Run test suite before packaging
+        run: python -B -W error::ResourceWarning -m unittest discover -s tests -v
+
+      - name: Build SkillGuard-windows.exe
+        run: >
+          pyinstaller --onefile --clean --name SkillGuard-windows
+          --add-data "skillguard/templates;skillguard/templates"
+          --add-data "skillguard/static;skillguard/static"
+          skillguard_launcher.py
+
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Path dist\SkillGuard-windows.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  SkillGuard-windows.exe" | Set-Content -Path dist\SkillGuard-windows.exe.sha256 -Encoding ascii
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SkillGuard-windows
+          path: |
+            dist/SkillGuard-windows.exe
+            dist/SkillGuard-windows.exe.sha256
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/SkillGuard-windows.exe
+            dist/SkillGuard-windows.exe.sha256
+          generate_release_notes: false

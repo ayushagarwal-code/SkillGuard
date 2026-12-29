@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{{ app_name }} — Offline Security Auditor</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2.5 4.5 5.8v5.5c0 4.8 3.2 8.4 7.5 9.7 4.3-1.3 7.5-4.9 7.5-9.7V5.8L12 2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="m8.8 12.1 2.2 2.2 4.3-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">{{ app_name }}</span>
+          <span class="brand-ver">v{{ version }}</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="SkillGuard sections">
+        <button type="button" class="nav-tab is-active" role="tab" id="tab-btn-scan" data-tab="scan" aria-selected="true" aria-controls="panel-scan">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M4 12h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span>Scan</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-btn-findings" data-tab="findings" aria-selected="false" aria-controls="panel-findings">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3.5 3.5 19h17L12 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M12 9.5v4M12 16.3h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span>Findings</span>
+          <span class="tab-count" id="nav-findings-count">0</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-btn-history" data-tab="history" aria-selected="false" aria-controls="panel-history">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 4.5v4.2h4.2M12 8v4.3l2.8 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>History &amp; Diff</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-btn-rules" data-tab="rules" aria-selected="false" aria-controls="panel-rules">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="9" cy="7" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="15" cy="12" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="10" cy="17" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span>Rules</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <label class="sr-only" for="policy-select">Policy profile</label>
+        <select id="policy-select" class="select-compact" title="Scoring policy profile">
+          <option value="balanced" selected>Balanced</option>
+          <option value="strict">Strict (Enterprise)</option>
+          <option value="developer">Developer</option>
+        </select>
+        <button type="button" id="theme-toggle" class="btn-icon" aria-label="Toggle color theme" title="Toggle Dark / Light theme">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <!-- Persistent Trust Verdict Hero -->
+    <section class="hero-card" aria-label="Current scan verdict">
+      <div class="ring-wrap">
+        <svg class="score-ring" viewBox="0 0 120 120" role="img" aria-label="Trust score ring" id="score-ring-svg">
+          <defs>
+            <linearGradient id="ringGradSafe" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" class="grad-indigo"/>
+              <stop offset="100%" class="grad-safe"/>
+            </linearGradient>
+            <linearGradient id="ringGradReview" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" class="grad-indigo"/>
+              <stop offset="100%" class="grad-review"/>
+            </linearGradient>
+            <linearGradient id="ringGradDanger" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" class="grad-indigo"/>
+              <stop offset="100%" class="grad-danger"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-track" cx="60" cy="60" r="50"/>
+          <circle class="ring-progress ring-0 verdict-stroke-safe" id="score-ring-arc" cx="60" cy="60" r="50" pathLength="100"/>
+        </svg>
+        <div class="ring-center">
+          <span class="ring-value tabular" id="hero-score">--</span>
+          <span class="ring-sub">/ 100</span>
+        </div>
+      </div>
+
+      <div class="hero-main">
+        <div class="hero-title-row">
+          <h1 class="hero-target" id="hero-target">No package scanned yet</h1>
+          <span class="verdict-badge verdict-idle" id="hero-verdict">Ready to Audit</span>
+        </div>
+        <p class="hero-meta" id="hero-meta">
+          100% offline static analysis. Never executes scanned code, scripts, or manifests.
+        </p>
+        <div class="perm-strip" id="permission-chips" aria-label="Permission signals">
+          <button type="button" class="perm-chip" data-perm="Shell">Shell <span class="perm-cnt tabular">0</span></button>
+          <button type="button" class="perm-chip" data-perm="Network">Network <span class="perm-cnt tabular">0</span></button>
+          <button type="button" class="perm-chip" data-perm="Env / Secrets">Env / Secrets <span class="perm-cnt tabular">0</span></button>
+          <button type="button" class="perm-chip" data-perm="File Write">File Write <span class="perm-cnt tabular">0</span></button>
+          <button type="button" class="perm-chip" data-perm="Persistence">Persistence <span class="perm-cnt tabular">0</span></button>
+          <button type="button" class="perm-chip" data-perm="Unicode Tricks">Unicode Tricks <span class="perm-cnt tabular">0</span></button>
+          <button type="button" class="perm-chip" data-perm="Prompt Injection">Prompt Injection <span class="perm-cnt tabular">0</span></button>
+        </div>
+      </div>
+
+      <div class="hero-exports">
+        <span class="export-label">Export Report</span>
+        <div class="export-row">
+          <button type="button" class="btn btn-sm btn-ghost export-btn" data-fmt="html" disabled>HTML</button>
+          <button type="button" class="btn btn-sm btn-ghost export-btn" data-fmt="sarif" disabled>SARIF</button>
+          <button type="button" class="btn btn-sm btn-ghost export-btn" data-fmt="md" disabled>MD</button>
+          <button type="button" class="btn btn-sm btn-ghost export-btn" data-fmt="json" disabled>JSON</button>
+          <button type="button" class="btn btn-sm btn-ghost export-btn" data-fmt="csv" disabled>CSV</button>
+        </div>
+        <span class="offline-pill">
+          <svg class="icon-xs" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          Static · Zero Execution
+        </span>
+      </div>
+    </section>
+
+    <!-- 4-Column Flat Hairline KPI Strip -->
+    <section class="kpi-grid" aria-label="Scan summary metrics">
+      <div class="kpi-card">
+        <span class="kpi-label">Active Findings</span>
+        <span class="kpi-value tabular" id="kpi-active">0</span>
+        <span class="kpi-sub" id="kpi-active-sub">Awaiting input</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Critical / High</span>
+        <span class="kpi-value tabular kpi-danger-text" id="kpi-crithigh">0</span>
+        <span class="kpi-sub" id="kpi-crithigh-sub">0 crit · 0 high</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Suppressed</span>
+        <span class="kpi-value tabular" id="kpi-suppressed">0</span>
+        <span class="kpi-sub" id="kpi-suppressed-sub">Fingerprint-keyed</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Files Audited</span>
+        <span class="kpi-value tabular" id="kpi-files">0</span>
+        <span class="kpi-sub" id="kpi-files-sub">0 text · 0 binary skipped</span>
+      </div>
+    </section>
+
+    <!-- Warnings Banner (Empty/Binary/Oversized alerts) -->
+    <div class="alert-banner is-hidden" id="scan-warnings-banner" role="alert">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 3.5 3.5 19h17L12 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M12 9.5v4M12 16.3h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <div id="scan-warnings-text"></div>
+    </div>
+
+    <!-- TAB 1: SCAN -->
+    <section class="tab-panel is-active" id="panel-scan" role="tabpanel" aria-labelledby="tab-btn-scan">
+      <div class="card demo-strip">
+        <div class="demo-strip-head">
+          <div>
+            <h2 class="section-title">Quick Demo Audit</h2>
+            <p class="section-sub">Load fictional, inert samples covering every detection category without touching real files.</p>
+          </div>
+          <div class="demo-buttons">
+            <button type="button" class="btn btn-demo-safe" data-demo="safe">Safe Demo</button>
+            <button type="button" class="btn btn-demo-review" data-demo="review">Review Demo</button>
+            <button type="button" class="btn btn-demo-danger" data-demo="malicious">Malicious Demo</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="intake-grid">
+        <div class="card intake-card">
+          <h2 class="section-title">Local Folder, Archive, or Batch Queue</h2>
+          <form id="form-folder" class="stack-sm">
+            <label for="input-folder-path" class="field-label">Local folder or .zip path</label>
+            <div class="input-row">
+              <input id="input-folder-path" type="text" class="input" placeholder="e.g. C:\projects\my-mcp-server or ./skill.zip" autocomplete="off">
+              <button type="submit" class="btn btn-primary" id="btn-scan-folder">Scan Path</button>
+            </div>
+          </form>
+
+          <hr class="hairline-sep">
+
+          <form id="form-zip" class="stack-sm">
+            <label for="input-zip-file" class="field-label">Upload single .zip archive (max 25 MB, 1,000 entries)</label>
+            <div class="dropzone" id="zip-dropzone">
+              <svg class="icon-lg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="dropzone-title">Drop a .zip archive or choose a file</span>
+              <input id="input-zip-file" type="file" accept=".zip" class="file-input">
+              <span class="dropzone-meta" id="zip-selected-label">Hardened against Zip Slip, symlinks &amp; zip bombs (&gt;100x ratio)</span>
+            </div>
+            <button type="submit" class="btn btn-secondary" id="btn-scan-zip">Scan Archive</button>
+          </form>
+
+          <hr class="hairline-sep">
+
+          <form id="form-batch" class="stack-sm">
+            <label for="input-batch-files" class="field-label">Batch Multi-Item Queue (up to 15 .zip / source files)</label>
+            <div class="input-row">
+              <input id="input-batch-files" type="file" multiple class="input input-file">
+              <button type="submit" class="btn btn-secondary" id="btn-scan-batch">Run Batch</button>
+            </div>
+            <p class="field-hint">Queue multiple skills, manifests, or archives together and review verdicts side-by-side.</p>
+          </form>
+        </div>
+
+        <div class="card intake-card">
+          <h2 class="section-title">Paste Raw File Content</h2>
+          <form id="form-text" class="stack-sm fill-col">
+            <div class="row-between">
+              <label for="input-text-filename" class="field-label">Virtual filename</label>
+              <span class="kbd-hint">Ctrl+Enter to scan</span>
+            </div>
+            <input id="input-text-filename" type="text" class="input" value="SKILL.md" placeholder="SKILL.md, mcp.json, package.json, script.py">
+            <label for="input-raw-text" class="field-label">Raw SKILL.md, script, mcp.json, or package.json text</label>
+            <textarea id="input-raw-text" class="textarea mono" rows="12" placeholder="Paste instructions, scripts, or manifest JSON here to audit safely without executing anything..."></textarea>
+            <div class="row-end">
+              <button type="button" class="btn btn-ghost" id="btn-clear-text">Clear</button>
+              <button type="submit" class="btn btn-primary" id="btn-scan-text">Scan Pasted Text</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Batch Results Summary -->
+      <div class="card is-hidden" id="batch-results-card">
+        <div class="row-between">
+          <h2 class="section-title">Batch Queue Results</h2>
+          <span class="meta-text" id="batch-results-meta"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Score</th>
+                <th>Verdict</th>
+                <th>Active</th>
+                <th>Files</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="batch-results-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Transparent Score Breakdown -->
+      <div class="card" id="score-breakdown-card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">Trust Score Breakdown</h2>
+            <p class="section-sub" id="breakdown-policy-note">Starts at 100 minus capped category deductions. Balanced profile active.</p>
+          </div>
+          <span class="meta-text mono" id="pkg-sha-display">Package SHA-256: —</span>
+        </div>
+        <div id="breakdown-bars" class="bars-list">
+          <p class="empty-hint">Run any scan or load a demo to inspect category deductions.</p>
+        </div>
+      </div>
+
+      <!-- File Integrity SHA-256 Manifest -->
+      <div class="card" id="manifest-card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">File Integrity SHA-256 Manifest</h2>
+            <p class="section-sub">Detects silent tampering or unannounced file changes between scan baselines.</p>
+          </div>
+          <span class="meta-text tabular" id="manifest-count">0 files</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Path</th>
+                <th>Kind</th>
+                <th>Size</th>
+                <th>SHA-256</th>
+              </tr>
+            </thead>
+            <tbody id="manifest-tbody">
+              <tr><td colspan="4" class="empty-cell">No files audited yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FINDINGS -->
+    <section class="tab-panel" id="panel-findings" role="tabpanel" aria-labelledby="tab-btn-findings" hidden>
+      <div class="card filter-bar">
+        <div class="filter-search">
+          <label class="sr-only" for="findings-search">Search findings</label>
+          <input id="findings-search" type="search" class="input" placeholder="Search snippets, rule IDs, files... (press /)">
+        </div>
+        <div class="filter-controls">
+          <label class="sr-only" for="filter-severity">Severity</label>
+          <select id="filter-severity" class="select">
+            <option value="">All severities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+            <option value="info">Info</option>
+          </select>
+          <label class="sr-only" for="filter-category">Category</label>
+          <select id="filter-category" class="select">
+            <option value="">All categories</option>
+          </select>
+          <label class="sr-only" for="filter-file">File</label>
+          <select id="filter-file" class="select">
+            <option value="">All files</option>
+          </select>
+          <div class="seg-group" role="group" aria-label="Finding status filter">
+            <button type="button" class="seg-btn is-active" data-status="all">All</button>
+            <button type="button" class="seg-btn" data-status="active">Active</button>
+            <button type="button" class="seg-btn" data-status="suppressed">Suppressed</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-filters">Reset</button>
+        </div>
+      </div>
+
+      <div id="findings-list" class="findings-stack">
+        <div class="card empty-state">
+          <p class="empty-title">No findings to display</p>
+          <p class="section-sub">Scan a folder, archive, pasted file, or click a Demo button on the Scan tab.</p>
+        </div>
+      </div>
+
+      <!-- Suppressions / Allowlist Manager -->
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">Allowlist &amp; Suppressions</h2>
+            <p class="section-sub">Suppressed items are keyed by SHA-256 code fingerprint — modified code automatically re-alerts.</p>
+          </div>
+          <span class="meta-text tabular" id="suppressions-count">0 active</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Rule</th>
+                <th>File</th>
+                <th>Reason</th>
+                <th>Fingerprint</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="suppressions-tbody">
+              <tr><td colspan="5" class="empty-cell">No fingerprint suppressions saved.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTORY & DIFF -->
+    <section class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-btn-history" hidden>
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">Trust Score Trend</h2>
+            <p class="section-sub">Last 20 saved audits with threshold guides at 80 (Safe) and 45 (Do Not Install).</p>
+          </div>
+          <span class="meta-text tabular" id="trend-summary">0 scans</span>
+        </div>
+        <div class="spark-wrap" id="trend-sparkline-wrap">
+          <p class="empty-hint">Save at least one scan to render the Trust Score trend line.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">Compare Two Scans (Update Diff)</h2>
+            <p class="section-sub">Spot newly introduced risky patterns and silent SHA-256 file changes before updating a skill or plugin.</p>
+          </div>
+        </div>
+        <div class="diff-controls">
+          <div class="diff-select-box">
+            <label for="diff-select-a" class="field-label">Baseline (Scan A)</label>
+            <select id="diff-select-a" class="select"></select>
+          </div>
+          <div class="diff-select-box">
+            <label for="diff-select-b" class="field-label">Updated (Scan B)</label>
+            <select id="diff-select-b" class="select"></select>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-run-diff">Compare Scans</button>
+        </div>
+        <div id="diff-output" class="diff-output"></div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">Saved Scan History</h2>
+            <p class="section-sub">Pin a trusted audit as a baseline; prune removes old unpinned records safely.</p>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-prune-history">Prune Unpinned (&gt;20)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Target</th>
+                <th>Source</th>
+                <th>Policy</th>
+                <th>Score</th>
+                <th>Verdict</th>
+                <th>Active</th>
+                <th>SHA-256</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr><td colspan="9" class="empty-cell">No scans recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RULES -->
+    <section class="tab-panel" id="panel-rules" role="tabpanel" aria-labelledby="tab-btn-rules" hidden>
+      <div class="card">
+        <h2 class="section-title">Category Pack Manager</h2>
+        <p class="section-sub">Toggle entire detection categories on or off. Changes apply immediately to subsequent scans.</p>
+        <div id="category-toggles-grid" class="cat-grid"></div>
+      </div>
+
+      <div class="intake-grid">
+        <div class="card">
+          <div class="row-between">
+            <h2 class="section-title" id="custom-rule-form-title">Add Custom Rule</h2>
+            <button type="button" class="btn btn-sm btn-ghost is-hidden" id="btn-cancel-edit-rule">Cancel Edit</button>
+          </div>
+          <form id="form-custom-rule" class="stack-sm">
+            <input type="hidden" id="custom-rule-pk" value="">
+            <div class="two-col">
+              <div>
+                <label for="cr-title" class="field-label">Title</label>
+                <input id="cr-title" type="text" class="input" required placeholder="e.g. Disallowed internal endpoint">
+              </div>
+              <div>
+                <label for="cr-match-type" class="field-label">Match type</label>
+                <select id="cr-match-type" class="select">
+                  <option value="literal">Literal text (safe exact)</option>
+                  <option value="regex">Safe Regex (bounded)</option>
+                </select>
+              </div>
+            </div>
+            <div class="two-col">
+              <div>
+                <label for="cr-severity" class="field-label">Severity</label>
+                <select id="cr-severity" class="select">
+                  <option value="critical">Critical</option>
+                  <option value="high">High</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="low">Low</option>
+                  <option value="info">Info</option>
+                </select>
+              </div>
+              <div>
+                <label for="cr-category" class="field-label">Category</label>
+                <select id="cr-category" class="select"></select>
+              </div>
+            </div>
+            <div class="two-col">
+              <div>
+                <label for="cr-permission" class="field-label">Permission chip</label>
+                <select id="cr-permission" class="select">
+                  <option value="Shell">Shell</option>
+                  <option value="Network">Network</option>
+                  <option value="Env / Secrets">Env / Secrets</option>
+                  <option value="File Write">File Write</option>
+                  <option value="Persistence">Persistence</option>
+                  <option value="Unicode Tricks">Unicode Tricks</option>
+                  <option value="Prompt Injection" selected>Prompt Injection</option>
+                </select>
+              </div>
+              <div class="checkbox-align">
+                <label class="checkbox-label">
+                  <input id="cr-case-sensitive" type="checkbox">
+                  <span>Case-sensitive match</span>
+                </label>
+              </div>
+            </div>
+            <label for="cr-pattern" class="field-label">Pattern (max 200 chars; nested quantifiers rejected)</label>
+            <input id="cr-pattern" type="text" class="input mono" required placeholder="e.g. internal-corp-bucket or \bsecret_token\s*=">
+            <label for="cr-explanation" class="field-label">Why it matters</label>
+            <input id="cr-explanation" type="text" class="input" placeholder="Plain-English risk explanation">
+            <label for="cr-remediation" class="field-label">Safer alternative</label>
+            <input id="cr-remediation" type="text" class="input" placeholder="Recommended fix">
+            <div class="row-end">
+              <button type="submit" class="btn btn-primary" id="btn-save-custom-rule">Save Custom Rule</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Live Rule Tester</h2>
+          <p class="section-sub">Validate a literal or bounded regex pattern safely before saving it.</p>
+          <div class="stack-sm">
+            <div class="two-col">
+              <div>
+                <label for="rt-pattern" class="field-label">Test pattern</label>
+                <input id="rt-pattern" type="text" class="input mono" placeholder="Uses Custom Rule pattern if blank">
+              </div>
+              <div>
+                <label for="rt-match-type" class="field-label">Mode</label>
+                <select id="rt-match-type" class="select">
+                  <option value="literal">Literal</option>
+                  <option value="regex">Safe Regex</option>
+                </select>
+              </div>
+            </div>
+            <label for="rt-sample" class="field-label">Sample snippet text</label>
+            <textarea id="rt-sample" class="textarea mono" rows="7" placeholder="Paste sample code or Markdown lines to test matching live..."></textarea>
+            <div class="row-between">
+              <span class="meta-text" id="rt-status">Enter a pattern and sample text.</span>
+              <button type="button" class="btn btn-secondary" id="btn-test-rule">Test Pattern</button>
+            </div>
+            <div id="rt-results" class="rt-results"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2 class="section-title">Custom Rules</h2>
+          <span class="meta-text tabular" id="custom-rules-count">0 rules</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Severity</th>
+                <th>Title &amp; Pattern</th>
+                <th>Mode</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="custom-rules-tbody">
+              <tr><td colspan="6" class="empty-cell">No custom rules defined yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">Built-In Rule Catalog</h2>
+            <p class="section-sub">Toggle individual rules on/off to tailor audits to your workflow.</p>
+          </div>
+          <label class="sr-only" for="rules-search">Search built-in rules</label>
+          <input id="rules-search" type="search" class="input search-inline" placeholder="Filter rules...">
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Severity</th>
+                <th>Category</th>
+                <th>Rule &amp; Safer Alternative</th>
+                <th>Engine</th>
+                <th>Enabled</th>
+              </tr>
+            </thead>
+            <tbody id="builtin-rules-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>{{ app_name }} v{{ version }} &middot; Local loopback <code>127.0.0.1:{{ port }}</code> &middot; 100% offline static auditing</span>
+    <span class="shortcuts-legend">Shortcuts: <kbd>/</kbd> Search &middot; <kbd>Ctrl+Enter</kbd> Run Scan &middot; <kbd>Esc</kbd> Close Modal</span>
+  </footer>
+
+  <!-- Suppression Reason Modal -->
+  <div class="modal-backdrop is-hidden" id="suppress-modal" role="dialog" aria-modal="true" aria-labelledby="suppress-modal-title">
+    <div class="modal-card">
+      <div class="row-between">
+        <h2 class="section-title" id="suppress-modal-title">Suppress False Positive</h2>
+        <button type="button" class="btn-icon" id="suppress-modal-close" aria-label="Close modal">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <p class="section-sub" id="suppress-modal-meta">Keyed to the SHA-256 fingerprint — if this line changes later, SkillGuard will alert again automatically.</p>
+      <form id="form-suppress" class="stack-sm">
+        <label for="suppress-reason-input" class="field-label">Required reason note (minimum 3 characters)</label>
+        <textarea id="suppress-reason-input" class="textarea" rows="3" placeholder="e.g. Verified local documentation example; does not run in production." required></textarea>
+        <p class="form-error is-hidden" id="suppress-error" role="alert"></p>
+        <div class="row-end">
+          <button type="button" class="btn btn-ghost" id="suppress-modal-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Suppression</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

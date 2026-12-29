@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillguard"
+version = "1.0.0"
+description = "100% offline AI Skill, Plugin & MCP Server Security Auditor powered by a fast static rule engine."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+  {name = "ayushagarwal-code"}
+]
+dependencies = [
+  "flask>=3.0",
+]
+keywords = ["security", "static-analysis", "mcp", "sarif", "offline", "audit"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Web Environment",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+]
+
+[project.scripts]
+skillguard = "skillguard.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ayushagarwal-code/SkillGuard"
+Repository = "https://github.com/ayushagarwal-code/SkillGuard"
+Issues = "https://github.com/ayushagarwal-code/SkillGuard/issues"
+
+[tool.setuptools.packages.find]
+include = ["skillguard*"]
+
+[tool.setuptools.package-data]
+skillguard = ["templates/*.html", "static/*"]

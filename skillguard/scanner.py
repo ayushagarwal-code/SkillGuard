@@ -915,6 +915,7 @@ def _scan_entries(
     binary_files = 0
     non_ws_chars = 0
     total_text_bytes = 0
+    long_line_files = 0
 
     for raw_name, raw_bytes in entries:
         rel_path = _normalize_rel_path(raw_name)
@@ -938,6 +939,8 @@ def _scan_entries(
             continue
 
         text = raw_bytes.decode("utf-8", errors="replace")
+        if any(len(line) > MAX_LINE_LENGTH for line in text.splitlines()):
+            long_line_files += 1
         total_text_bytes += size
         text_files += 1
         non_ws_chars += sum(1 for ch in text if not ch.isspace())
@@ -952,7 +955,19 @@ def _scan_entries(
             findings=findings,
         )
 
-    return _finalize_result(
+    if d_rules or d_cats:
+        warnings.append(f"Reduced rule coverage: {len(d_rules)} rule(s), {len(d_cats)} category/categories disabled.")
+    if long_line_files:
+        warnings.append(f"{long_line_files} file(s) contain lines beyond the regex scan length limit.")
+    if len(findings) >= MAX_FINDINGS:
+        warnings.append("Reached the finding limit; not all findings could be reported.")
+    if text_files and (warnings or binary_files):
+        reason = "Some files, content or rules were outside this scan's coverage. Review the coverage warnings."
+        findings.append(_make_finding(rule_id="SG-GEN-004", title="Limited scan coverage",
+            category="integrity", severity="medium", permission="", rel_path=target_name,
+            line_no=0, snippet=reason, stable_evidence="limited-coverage",
+            explanation=reason, remediation="Review skipped files separately and re-scan with relevant rules enabled.", lines=()))
+    result = _finalize_result(
         source_type=source_type,
         target_name=target_name,
         policy_profile=policy_profile,
@@ -965,6 +980,10 @@ def _scan_entries(
         total_bytes_read=total_text_bytes,
         suppression_map=suppression_map,
     )
+    result["disabled_rule_count"] = len(d_rules)
+    result["disabled_category_count"] = len(d_cats)
+    result["coverage_limited"] = any(f.get("rule_id") in ("SG-GEN-001","SG-GEN-002","SG-GEN-003","SG-GEN-004") for f in result["findings"])
+    return result
 
 
 def scan_text(

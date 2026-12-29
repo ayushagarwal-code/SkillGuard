@@ -147,6 +147,15 @@ class RuleAndScannerTests(unittest.TestCase):
         self.assertEqual(bin_res["verdict"], "review")
         self.assertEqual(bin_res["findings"][0]["rule_id"], "SG-GEN-002")
 
+    def test_limited_coverage_cannot_be_safe(self) -> None:
+        limited = scan_text("print('fixture')", filename="a.py", disabled_rules={"SG-SH-004"})
+        self.assertEqual(limited["verdict"],"review")
+        self.assertTrue(limited["coverage_limited"])
+        self.assertEqual(limited["disabled_rule_count"],1)
+        self.assertIn("SG-GEN-004",{f["rule_id"] for f in limited["findings"]})
+        long_line = scan_text("a"*4001,filename="a.txt")
+        self.assertEqual(long_line["verdict"],"review")
+
     def test_malformed_manifest_is_never_safe(self) -> None:
         for name, body in (("mcp.json", '{"mcpServers": {"example": {"command":'),
                            ("mcp.json", "{}"), ("package.json", "[]"),

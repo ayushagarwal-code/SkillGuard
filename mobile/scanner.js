@@ -935,6 +935,7 @@
     let binaryFiles = 0;
     let nonWsChars = 0;
     let totalTextBytes = 0;
+    let longLineFiles = 0;
 
     for (const entry of entries) {
       const relPath = normalizeRelPath(entry.path);
@@ -962,6 +963,7 @@
       }
 
       const text = TEXT_DECODER_LOSSY.decode(rawBytes);
+      if (text.split(/\r?\n/).some((line) => line.length > MAX_LINE_LENGTH)) longLineFiles += 1;
       totalTextBytes += size;
       textFiles += 1;
       for (let i = 0; i < text.length; i += 1) {
@@ -972,7 +974,16 @@
       scanTextContent(relPath, text, { disabledRules, disabledCats, compiledCustom }, findings);
     }
 
-    return finalizeResult({
+    if (disabledRules.size || disabledCats.size) warnings.push("Reduced rule coverage: " + disabledRules.size + " rule(s), " + disabledCats.size + " category/categories disabled.");
+    if (longLineFiles) warnings.push(longLineFiles + " file(s) contain lines beyond the regex scan length limit.");
+    if (findings.length >= MAX_FINDINGS) warnings.push("Reached the finding limit; not all findings could be reported.");
+    if (textFiles && (warnings.length || binaryFiles)) {
+      const reason = "Some files, content or rules were outside this scan's coverage. Review the coverage warnings.";
+      findings.push(makeFinding({rule_id:"SG-GEN-004",title:"Limited scan coverage",category:"integrity",severity:"medium",permission:"",
+        rel_path:options.targetName || "SKILL.md",line_no:0,snippet:reason,stable_evidence:"limited-coverage",explanation:reason,
+        remediation:"Review skipped files separately and re-scan with relevant rules enabled.",lines:[]}));
+    }
+    const result = finalizeResult({
       sourceType: options.sourceType || "text",
       targetName: options.targetName || "SKILL.md",
       policyProfile: options.policyProfile || R.DEFAULT_POLICY,
@@ -985,6 +996,10 @@
       totalBytesRead: totalTextBytes,
       suppressionMap: options.suppressionMap || {},
     });
+    result.disabled_rule_count = disabledRules.size;
+    result.disabled_category_count = disabledCats.size;
+    result.coverage_limited = result.findings.some((f)=>["SG-GEN-001","SG-GEN-002","SG-GEN-003","SG-GEN-004"].includes(f.rule_id));
+    return result;
   }
 
   function scanText(text, filename = "SKILL.md", options = {}) {

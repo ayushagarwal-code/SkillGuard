@@ -205,8 +205,8 @@
     byId("kpi-crit-high").textContent = String(crit + high);
     byId("kpi-crit-high-sub").textContent = crit + " crit · " + high + " high";
     byId("kpi-suppressed").textContent = String(res.suppressed_findings || 0);
-    byId("kpi-files").textContent = String(res.files_scanned || 0);
-    byId("kpi-bytes").textContent = formatBytes(res.bytes_scanned || 0) + " text";
+    byId("kpi-files").textContent = String(res.text_files_scanned || 0);
+    byId("kpi-bytes").textContent = formatBytes(res.bytes_scanned || 0) + " text · " + (res.binary_files_skipped || 0) + " binary skipped";
 
     const warnBanner = byId("warnings-banner");
     const warnings = res.warnings || [];

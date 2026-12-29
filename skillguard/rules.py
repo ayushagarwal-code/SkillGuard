@@ -1079,7 +1079,7 @@ def compute_trust_score(
     score = max(0, min(100, 100 - total_deduction))
 
     active_severities = {str(f.get("severity", "info")).lower() for f in findings if not f.get("suppressed")}
-    incomplete = any(f.get("rule_id") in ("SG-GEN-001", "SG-GEN-002", "SG-GEN-003") for f in findings)
+    incomplete = any(f.get("rule_id") in ("SG-GEN-001", "SG-GEN-002", "SG-GEN-003", "SG-GEN-004") for f in findings)
     if "critical" in active_severities or score < 45:
         return score, "danger", "Do Not Install", category_deductions
     if incomplete:

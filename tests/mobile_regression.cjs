@@ -18,4 +18,9 @@ for (const policy of ["developer", "balanced", "strict"]) {
   assert.equal(R.computeTrustScore([{severity: "critical"}], policy).verdict, "danger");
 }
 assert.equal(S.scanDemo("safe").verdict_label, "No Flagged Risks Detected");
+const limited=S.scanText("print('fixture')","a.py",{disabledRules:["SG-SH-004"]});
+assert.equal(limited.verdict,"review");
+assert.equal(limited.disabled_rule_count,1);
+assert.ok(limited.coverage_limited);
+assert.equal(S.scanText("a".repeat(4001),"a.txt").verdict,"review");
 console.log("SkillGuard mobile regression cases passed");

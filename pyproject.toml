@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skillguard"
-version = "1.0.0"
+version = "1.0.2"
 description = "100% offline AI Skill, Plugin & MCP Server Security Auditor powered by a fast static rule engine."
 readme = "README.md"
 license = {text = "MIT"}

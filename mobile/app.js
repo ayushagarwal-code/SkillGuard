@@ -1,4 +1,4 @@
-/* SkillGuard Mobile v1.0.0 — Safe DOM-API-only offline controller. */
+/* SkillGuard Mobile v1.0.2 — Safe DOM-API-only offline controller. */
 (function () {
   "use strict";
 
@@ -205,8 +205,8 @@
     byId("kpi-crit-high").textContent = String(crit + high);
     byId("kpi-crit-high-sub").textContent = crit + " crit · " + high + " high";
     byId("kpi-suppressed").textContent = String(res.suppressed_findings || 0);
-    byId("kpi-files").textContent = String(res.files_scanned || 0);
-    byId("kpi-bytes").textContent = formatBytes(res.bytes_scanned || 0) + " text";
+    byId("kpi-files").textContent = String(res.text_files_scanned || 0);
+    byId("kpi-bytes").textContent = formatBytes(res.bytes_scanned || 0) + " text · " + (res.binary_files_skipped || 0) + " binary skipped";
 
     const warnBanner = byId("warnings-banner");
     const warnings = res.warnings || [];
@@ -892,6 +892,19 @@
   }
 
   function registerServiceWorker() {
+    // Native Capacitor serves the packaged assets directly. Registering a
+    // browser worker can interfere with an offline restart or an APK upgrade.
+    // Unregister old native-origin workers only; never clear local app data.
+    var native = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" &&
+      window.Capacitor.isNativePlatform());
+    if (native) {
+      if ("serviceWorker" in navigator && typeof navigator.serviceWorker.getRegistrations === "function") {
+        navigator.serviceWorker.getRegistrations().then(function (registrations) {
+          return Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
+        }).catch(function () {});
+      }
+      return;
+    }
     if (!("serviceWorker" in navigator)) return;
     if (window.location.protocol !== "https:" && window.location.hostname !== "127.0.0.1" && window.location.hostname !== "localhost") {
       return;

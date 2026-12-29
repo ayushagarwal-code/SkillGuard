@@ -1,8 +1,8 @@
-/* SkillGuard Mobile v1.0.0 — Static security rule catalog, scoring model, and inert demo packages. */
+/* SkillGuard Mobile v1.0.2 — Static security rule catalog, scoring model, and inert demo packages. */
 (function (global) {
   "use strict";
 
-  const APP_VERSION = "1.0.0";
+  const APP_VERSION = "1.0.2";
 
   const SEVERITY_ORDER = Object.freeze({
     critical: 0,
@@ -1044,8 +1044,19 @@
     const totalDeduction = Object.values(categoryDeductions).reduce((sum, v) => sum + v, 0);
     const score = Math.max(0, Math.min(100, 100 - totalDeduction));
 
+    const activeSeverities = new Set((findings || []).filter((f) => f && !f.suppressed).map((f) => String(f.severity || "info").toLowerCase()));
+    const incomplete = (findings || []).some((f) => f && ["SG-GEN-001", "SG-GEN-002", "SG-GEN-003", "SG-GEN-004"].includes(f.rule_id));
+    if (activeSeverities.has("critical") || score < 45) {
+      return { score, verdict: "danger", verdict_label: "Do Not Install", category_deductions: categoryDeductions };
+    }
+    if (incomplete) {
+      return { score: Math.min(score, 79), verdict: "review", verdict_label: "Incomplete Scan — Review First", category_deductions: categoryDeductions };
+    }
+    if (activeSeverities.has("high")) {
+      return { score, verdict: "review", verdict_label: "Review First", category_deductions: categoryDeductions };
+    }
     if (score >= 80) {
-      return { score, verdict: "safe", verdict_label: "Safe to Install", category_deductions: categoryDeductions };
+      return { score, verdict: "safe", verdict_label: (findings || []).length ? "Review Scan Findings" : "No Flagged Risks Detected", category_deductions: categoryDeductions };
     }
     if (score >= 45) {
       return { score, verdict: "review", verdict_label: "Review First", category_deductions: categoryDeductions };

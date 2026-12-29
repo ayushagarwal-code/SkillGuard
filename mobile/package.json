@@ -1,6 +1,6 @@
 {
   "name": "skillguard-mobile",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "description": "SkillGuard 100% offline AI Skill, Plugin & MCP Server Security Auditor (PWA and Capacitor Android wrapper)",
   "scripts": {
@@ -9,10 +9,10 @@
     "cap:sync": "node scripts/copy-www.mjs && cap sync android"
   },
   "dependencies": {
-    "@capacitor/core": "6.2.0",
-    "@capacitor/android": "6.2.0"
+    "@capacitor/core": "6.2.4",
+    "@capacitor/android": "6.2.4"
   },
   "devDependencies": {
-    "@capacitor/cli": "6.2.0"
+    "@capacitor/cli": "6.2.4"
   }
 }

@@ -56,6 +56,18 @@ SkillGuard inspects local folders, `.zip` archives, pasted `SKILL.md` / script /
   - Warm Charcoal-Obsidian Dark default + Alabaster Light via zero-FOUC `static/theme.js`.
   - `/` focus search · `Ctrl+Enter` run scan · `Escape` close modal.
 
+## How to Use Properly (Simple Guide)
+
+### Easiest Way (Windows — No Coding Needed)
+1. Open [**Releases**](https://github.com/ayushagarwal-code/SkillGuard/releases/latest) and download **`SkillGuard-windows.exe`**.
+2. Double-click it — it opens privately in your browser at `http://127.0.0.1:5068`.
+3. Try **Safe Demo**, **Review Demo**, or **Malicious Demo** first to see how warnings look.
+
+### Best Everyday Routine (3 Steps)
+1. **Scan before you install:** Drop any `.zip`, folder, `SKILL.md`, script, or `mcp.json` into SkillGuard *before* adding it to your tools.
+2. **Read the plain-English cards:** Check every **Critical / High** finding's *Why it matters* and *What to check* boxes — a low score means stop and inspect first.
+3. **Suppress only verified false alarms:** Always add a short reason note; if that file changes later, SkillGuard automatically warns you again.
+
 ## Quick Start
 
 ```bash

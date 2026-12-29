@@ -45,6 +45,10 @@ capture_logs() {
     timeout 10s adb logcat -d --pid="$process_id" -t 400 -s chromium:V Capacitor:V AndroidRuntime:V WebViewFactory:V > "$DIAG/app-webview.log" 2>&1 || true
   fi
   timeout 10s adb logcat -b crash -d -t 200 > "$DIAG/emulator-crash.log" 2>&1 || true
+  timeout 10s adb shell dumpsys activity exit-info "$PACKAGE" > "$DIAG/package-exit-info.log" 2>&1 || true
+  timeout 10s adb shell dumpsys activity activities > "$DIAG/foreground-activities.log" 2>&1 || true
+  timeout 10s adb logcat -d -t 1200 -s ActivityManager:I ActivityTaskManager:I PackageManager:I |
+    grep -F "$PACKAGE" > "$DIAG/package-lifecycle.log" || true
 }
 cleanup() {
   local code=$?
@@ -69,16 +73,18 @@ adb shell settings put global animator_duration_scale 0
 # WebView nodes with labels, retaining the visible screen before any assertion.
 launch() {
   local phase="$1" component deadline attempt=0 ready=false xml png
+  local stable_count=0 ready_pid="" app_pid="" after_pid=""
   xml="$DIAG/$phase-ui.xml"
   png="$DIAG/$phase-screen.png"
   component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -1)"
   [[ "$component" == "$PACKAGE/"* ]] || { echo "Missing launcher: $component"; return 1; }
   adb shell am start -W -n "$component" | tee "$DIAG/$phase-activity.txt"
   grep -q 'Status: ok' "$DIAG/$phase-activity.txt"
-  deadline=$((SECONDS + 45))
+  deadline=$((SECONDS + 60))
   while (( SECONDS < deadline )); do
     attempt=$((attempt + 1))
-    adb shell pidof "$PACKAGE" | grep -Eq '[0-9]' || { echo 'Application process exited'; return 1; }
+    app_pid="$(adb shell pidof -s "$PACKAGE" | tr -d '\r' || true)"
+    [[ "$app_pid" =~ ^[0-9]+$ ]] || { echo "Application process exited during $phase"; capture_logs; return 1; }
     if adb logcat -b crash -d | grep -F "Process: $PACKAGE,"; then return 1; fi
     # Record screenshot first so a failed/empty accessibility dump is diagnosable.
     if timeout 8s adb exec-out screencap -p > "$png.tmp" && test -s "$png.tmp"; then
@@ -124,18 +130,47 @@ except (OSError, ET.ParseError, AssertionError) as exc:
     sys.exit(1)
 PYUI
       then
-        ready=true
-        break
+        # Avoid accepting an accessibility tree left behind as the process exits
+        # or the launcher is taking foreground. The same app process must stay
+        # alive and foreground for two consecutive successful UI probes.
+        timeout 8s adb exec-out screencap -p > "$png.ready.tmp" &&
+          test -s "$png.ready.tmp" && mv "$png.ready.tmp" "$png" || true
+        after_pid="$(adb shell pidof -s "$PACKAGE" | tr -d '\r' || true)"
+        timeout 10s adb shell dumpsys activity activities > "$DIAG/$phase-focus.log" 2>&1 || true
+        if [[ "$after_pid" == "$app_pid" ]] &&
+           grep -E '(topResumedActivity|mResumedActivity)' "$DIAG/$phase-focus.log" | grep -F "$PACKAGE"; then
+          if [[ "$ready_pid" == "$app_pid" ]]; then
+            stable_count=$((stable_count + 1))
+          else
+            ready_pid="$app_pid"
+            stable_count=1
+          fi
+          if (( stable_count >= 2 )); then
+            ready=true
+            break
+          fi
+        else
+          echo "Application foreground not stable during $phase readiness probe."
+          stable_count=0
+          ready_pid=""
+        fi
+      else
+        stable_count=0
+        ready_pid=""
       fi
+    else
+      stable_count=0
+      ready_pid=""
     fi
     sleep 2
   done
   if [[ "$ready" != 'true' ]]; then
-    echo "Blank/unlabeled/stale native WebView after bounded readiness wait ($phase)"
+    echo "Blank/unlabeled/stale or not stably foreground native WebView after bounded readiness wait ($phase)"
     capture_logs
     return 1
   fi
-  timeout 8s adb exec-out screencap -p > "$png.ready.tmp" && test -s "$png.ready.tmp" && mv "$png.ready.tmp" "$png" || true
+  # The retained screenshot and focus log are from the final successful probe.
+  [[ "$(adb shell pidof -s "$PACKAGE" | tr -d '\r')" == "$ready_pid" ]]
   adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity)' | grep -F "$PACKAGE"
   if adb logcat -b crash -d | grep -F "Process: $PACKAGE,"; then return 1; fi
   echo "Visible $phase app UI and version verified after $attempt accessibility probe(s)."
@@ -170,6 +205,11 @@ if [[ "$SIGN_REQUIRED" == 'true' ]]; then
   adb shell svc wifi disable
   adb shell svc data disable
   adb install -r -g "$APK"
+  # Let the package manager, launcher icon refresh and replacement broadcasts
+  # finish before testing a clean cold launch. This does not erase app state.
+  sleep 8
+  adb shell am force-stop "$PACKAGE"
+  sleep 2
   launch upgrade
   echo 'In-place installation over the latest released APK passed (signing and version ordering).'
 fi

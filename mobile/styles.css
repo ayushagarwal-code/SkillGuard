@@ -1531,6 +1531,21 @@ html[data-theme="light"] .grad-danger {
 }
 
 @media (max-width: 350px) {
+  .brand-title-row {
+    flex-wrap: wrap;
+    gap: 2px 4px;
+  }
+
+  .offline-pill {
+    flex-shrink: 0;
+  }
+
+  .brand-sub {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
   .rem-grid {
     grid-template-columns: 1fr;
   }

@@ -892,6 +892,19 @@
   }
 
   function registerServiceWorker() {
+    // Native Capacitor serves the packaged assets directly. Registering a
+    // browser worker can interfere with an offline restart or an APK upgrade.
+    // Unregister old native-origin workers only; never clear local app data.
+    var native = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" &&
+      window.Capacitor.isNativePlatform());
+    if (native) {
+      if ("serviceWorker" in navigator && typeof navigator.serviceWorker.getRegistrations === "function") {
+        navigator.serviceWorker.getRegistrations().then(function (registrations) {
+          return Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
+        }).catch(function () {});
+      }
+      return;
+    }
     if (!("serviceWorker" in navigator)) return;
     if (window.location.protocol !== "https:" && window.location.hostname !== "127.0.0.1" && window.location.hostname !== "localhost") {
       return;

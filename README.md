@@ -96,7 +96,7 @@ SkillGuard ships with a **100% offline mobile app** inside [`mobile/`](mobile/) 
 
 ![SkillGuard Mobile Dark Dashboard](docs/mobile-screenshot.png)
 
-### Android Signed APK (Zero Internet Permission)
+### Android APK (Zero Internet Permission)
 
 1. Download `SkillGuard-android.apk` and `SkillGuard-android.apk.sha256` from [GitHub Releases](https://github.com/ayushagarwal-code/SkillGuard/releases).
 2. Verify the SHA-256 checksum locally, then install the APK.

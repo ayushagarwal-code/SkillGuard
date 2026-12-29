@@ -37,3 +37,11 @@ jobs:
 
       - name: Run unit tests (strict ResourceWarning check)
         run: python -B -W error::ResourceWarning -m unittest discover -s tests -v
+
+      - name: Test offline mobile engine
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Mobile regression cases
+        run: node tests/mobile_regression.cjs

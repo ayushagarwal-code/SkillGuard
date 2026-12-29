@@ -416,7 +416,7 @@ class SkillGuardStore:
                     perms[perm] = perms.get(perm, 0) + 1
 
         policy = str(result.get("policy_profile", DEFAULT_POLICY))
-        score, verdict, verdict_label, deductions = compute_trust_score(active_findings, policy=policy)
+        score, verdict, verdict_label, deductions = compute_trust_score(findings, policy=policy)
         # Re-check empty/binary guard so suppressing SG-GEN-001/002 cannot quietly hide unverified warning if still empty
         updated = dict(result)
         updated["findings"] = findings

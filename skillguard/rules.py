@@ -1078,8 +1078,17 @@ def compute_trust_score(
     total_deduction = sum(category_deductions.values())
     score = max(0, min(100, 100 - total_deduction))
 
+    active_severities = {str(f.get("severity", "info")).lower() for f in findings if not f.get("suppressed")}
+    incomplete = any(f.get("rule_id") in ("SG-GEN-001", "SG-GEN-002", "SG-GEN-003") for f in findings)
+    if "critical" in active_severities or score < 45:
+        return score, "danger", "Do Not Install", category_deductions
+    if incomplete:
+        return min(score, 79), "review", "Incomplete Scan — Review First", category_deductions
+    if "high" in active_severities:
+        return score, "review", "Review First", category_deductions
     if score >= 80:
-        return score, "safe", "Safe to Install", category_deductions
+        label = "No Flagged Risks Detected" if not findings else "Review Scan Findings"
+        return score, "safe", label, category_deductions
     if score >= 45:
         return score, "review", "Review First", category_deductions
     return score, "danger", "Do Not Install", category_deductions

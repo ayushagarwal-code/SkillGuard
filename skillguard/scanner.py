@@ -390,16 +390,49 @@ def _audit_manifest_json(
     disabled_cats: Set[str],
     findings: List[Dict[str, object]],
 ) -> None:
-    if "manifest" in disabled_cats:
-        return
     base = os.path.basename(rel_path).lower()
     if base not in MANIFEST_FILENAMES:
         return
+
+    def invalid_manifest(reason: str, line: int = 1) -> None:
+        # Scan integrity is not a configurable detection rule. Do not expose
+        # unredacted parser evidence in this diagnostic.
+        findings.append(_make_finding(
+            rule_id="SG-GEN-003", title="Manifest could not be fully audited",
+            category="integrity", severity="high", permission="",
+            rel_path=rel_path, line_no=line, snippet=reason,
+            stable_evidence=reason, explanation=reason,
+            remediation="Supply complete, valid manifest JSON and scan again.",
+            lines=(),
+        ))
+
     try:
         data = json.loads(text)
-    except (ValueError, TypeError):
+    except json.JSONDecodeError as exc:
+        invalid_manifest(f"Invalid JSON at line {exc.lineno}, column {exc.colno}.", exc.lineno)
+        return
+    except (ValueError, TypeError, RecursionError):
+        invalid_manifest("Invalid manifest JSON.")
         return
     if not isinstance(data, dict):
+        invalid_manifest("Manifest must be a JSON object.")
+        return
+    if base in {"mcp.json", ".mcp.json", "claude_desktop_config.json"}:
+        servers = data.get("mcpServers")
+        if not isinstance(servers, dict):
+            invalid_manifest("Expected mcpServers object.")
+            return
+        if any(not isinstance(server, dict) or not (
+            isinstance(server.get("command"), str) and server["command"].strip()
+            or isinstance(server.get("url"), str) and server["url"].strip()
+        ) for server in servers.values()):
+            invalid_manifest("Each MCP server must specify a command or URL.")
+    if base == "package.json" and "scripts" in data and (
+        not isinstance(data["scripts"], dict)
+        or any(not isinstance(script, str) for script in data["scripts"].values())
+    ):
+        invalid_manifest("Expected scripts object with string commands.")
+    if "manifest" in disabled_cats:
         return
 
     def _find_line(needle: str) -> int:
@@ -818,6 +851,10 @@ def _finalize_result(
         verdict = "review"
         verdict_label = "Review First"
 
+    if binary_files_skipped:
+        warnings.append(f"{binary_files_skipped} binary/unreadable file(s) skipped; review those separately.")
+    warnings.append("Static analysis cannot guarantee safety; inspect provenance and findings before installing.")
+
     sorted_manifest = sorted(file_manifest, key=lambda m: str(m.get("path", "")))
     pkg_hasher = hashlib.sha256()
     for m in sorted_manifest:
@@ -827,7 +864,7 @@ def _finalize_result(
     package_sha256 = pkg_hasher.hexdigest()
 
     return {
-        "schema_version": "1.0.0",
+        "schema_version": "1.0.2",
         "scanned_at": _utc_now(),
         "source_type": source_type,
         "target_name": target_name,

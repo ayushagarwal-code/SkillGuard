@@ -2,6 +2,13 @@
 
 All notable changes to SkillGuard are documented in this file.
 
+## [1.0.2] - 2026-12-29
+
+### Fixed
+- Reject malformed or structurally invalid manifest scans as incomplete.
+- Gate verdicts on high/critical findings and disclose static-analysis limitations.
+- Keep scan, app and installer version surfaces aligned.
+
 ## [1.0.0] — 2026-12-29
 
 ### Added

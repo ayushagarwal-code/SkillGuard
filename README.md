@@ -24,7 +24,7 @@ SkillGuard inspects local folders, `.zip` archives, pasted `SKILL.md` / script /
   - **Filesystem & Persistence:** system paths (`/etc`, `System32`), recursive deletes, shell RC profiles, Startup folders, cron, systemd, and Windows Registry Run keys.
   - **MCP / Plugin Manifest Audit:** structured inspection of `mcp.json`, `plugin.json`, and `package.json` for lifecycle scripts (`postinstall`), shell wrappers, unpinned `npx`/`pip`/`uvx`, secret env forwarding, and wildcard permissions.
 - **Transparent 0–100 Trust Score & Plain-English Verdict**
-  - `Safe to Install` (`80–100`) · `Review First` (`45–79`) · `Do Not Install` (`0–44`).
+  - No flagged risks detected · Review first · Do not install. High/critical findings and incomplete scans override score bands; static analysis is not a safety guarantee.
   - Itemized capped category deductions with **empty / binary-only guard** (never falsely marks empty input safe).
   - Clickable Permission Summary chips (`Shell`, `Network`, `Env / Secrets`, `File Write`, `Persistence`, `Unicode Tricks`, `Prompt Injection`).
 - **Rule Pack Manager, Custom Rules & Live Tester**

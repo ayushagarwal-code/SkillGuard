@@ -1,4 +1,4 @@
-/* SkillGuard Mobile v1.0.0 — Safe DOM-API-only offline controller. */
+/* SkillGuard Mobile v1.0.2 — Safe DOM-API-only offline controller. */
 (function () {
   "use strict";
 

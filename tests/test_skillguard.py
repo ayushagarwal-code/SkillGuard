@@ -1,4 +1,4 @@
-"""Comprehensive test suite for SkillGuard v1.0.0."""
+"""Comprehensive test suite for SkillGuard v1.0.2."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ class RuleAndScannerTests(unittest.TestCase):
 
         self.assertGreaterEqual(safe["trust_score"], 80)
         self.assertEqual(safe["verdict"], "safe")
-        self.assertEqual(safe["verdict_label"], "Safe to Install")
+        self.assertEqual(safe["verdict_label"], "No Flagged Risks Detected")
 
         self.assertGreaterEqual(review["trust_score"], 45)
         self.assertLessEqual(review["trust_score"], 79)
@@ -146,6 +146,28 @@ class RuleAndScannerTests(unittest.TestCase):
         self.assertTrue(bin_res["empty_warning"])
         self.assertEqual(bin_res["verdict"], "review")
         self.assertEqual(bin_res["findings"][0]["rule_id"], "SG-GEN-002")
+
+    def test_malformed_manifest_is_never_safe(self) -> None:
+        for name, body in (("mcp.json", '{"mcpServers": {"example": {"command":'),
+                           ("mcp.json", "{}"), ("package.json", "[]"),
+                           ("package.json", '{"scripts":[]}' )):
+            result = scan_text(body, filename=name)
+            self.assertEqual(result["verdict"], "review")
+            self.assertIn("SG-GEN-003", {f["rule_id"] for f in result["findings"]})
+            finding = next(f for f in result["findings"] if f["rule_id"] == "SG-GEN-003")
+            finding["suppressed"] = True
+            self.assertNotEqual(compute_trust_score(result["findings"], policy="developer")[1], "safe")
+
+        result = scan_zip_bytes(_make_zip({"folder/mcp.json": "{"}), archive_name="manifest.zip")
+        self.assertEqual(result["verdict"], "review")
+        self.assertEqual(scan_text('{"mcpServers":{}}', filename="mcp.json")["verdict"], "safe")
+
+    def test_high_and_critical_findings_gate_verdict(self) -> None:
+        for policy in ("developer", "balanced", "strict"):
+            result = scan_text('{"name":"fixture","scripts":{"postinstall":"echo fixture"}}',
+                               filename="package.json", policy_profile=policy)
+            self.assertNotEqual(result["verdict"], "safe")
+            self.assertEqual(compute_trust_score([{"severity": "critical"}], policy)[1], "danger")
 
     def test_manifest_audits(self) -> None:
         pkg = json.dumps({

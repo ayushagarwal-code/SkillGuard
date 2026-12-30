@@ -45,7 +45,8 @@ capture_logs() {
     timeout 10s adb logcat -d --pid="$process_id" -t 400 -s chromium:V Capacitor:V AndroidRuntime:V WebViewFactory:V > "$DIAG/app-webview.log" 2>&1 || true
   fi
   timeout 10s adb logcat -b crash -d -t 200 > "$DIAG/emulator-crash.log" 2>&1 || true
-  timeout 10s adb shell dumpsys activity exit-info "$PACKAGE" > "$DIAG/package-exit-info.log" 2>&1 || true
+  timeout 10s adb shell dumpsys activity exit-info "$PACKAGE" > "$DIAG/app-exit-info.log" 2>&1 || true
+  timeout 10s adb logcat -b events -d -t 500 | grep -F "$PACKAGE" > "$DIAG/app-process-events.log" || true
   timeout 10s adb shell dumpsys activity activities > "$DIAG/foreground-activities.log" 2>&1 || true
   timeout 10s adb logcat -d -t 1200 -s ActivityManager:I ActivityTaskManager:I PackageManager:I |
     grep -F "$PACKAGE" > "$DIAG/package-lifecycle.log" || true
@@ -68,23 +69,45 @@ adb shell input keyevent 82
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+# Android's force-stop / install-replacement broadcasts may tear down a newly
+# started process if launch races the previous lifecycle. Wait for the old
+# process to remain stopped before launching; this never clears user data.
+settle_stopped() {
+  adb shell am force-stop "$PACKAGE"
+  local finish=$((SECONDS + 25)) absent=0
+  while (( SECONDS < finish )); do
+    if adb shell pidof "$PACKAGE" 2>/dev/null | grep -Eq '[0-9]'; then
+      absent=0
+    else
+      absent=$((absent + 1))
+      if (( absent >= 4 )); then return 0; fi
+    fi
+    sleep 2
+  done
+  echo "Android package did not settle into a stopped state"
+  capture_logs
+  return 1
+}
 # UIAutomator can take a few seconds to activate Chromium's accessibility tree.
 # A resumed Activity is not proof that the WebView rendered. Wait for actual
 # WebView nodes with labels, retaining the visible screen before any assertion.
-launch() {
+launch_once() {
   local phase="$1" component deadline attempt=0 ready=false xml png
+  LAUNCH_PID=""
   local stable_count=0 ready_pid="" app_pid="" after_pid=""
   xml="$DIAG/$phase-ui.xml"
   png="$DIAG/$phase-screen.png"
   component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -1)"
   [[ "$component" == "$PACKAGE/"* ]] || { echo "Missing launcher: $component"; return 1; }
-  adb shell am start -W -n "$component" | tee "$DIAG/$phase-activity.txt"
-  grep -q 'Status: ok' "$DIAG/$phase-activity.txt"
+  adb shell am start -W -n "$component" | tee "$DIAG/$phase-activity.txt" || return 1
+  grep -q 'Status: ok' "$DIAG/$phase-activity.txt" || return 1
+  LAUNCH_PID="$(adb shell pidof -s "$PACKAGE" | tr -d '\r' || true)"
+  [[ "$LAUNCH_PID" =~ ^[0-9]+$ ]] || return 1
   deadline=$((SECONDS + 60))
   while (( SECONDS < deadline )); do
     attempt=$((attempt + 1))
     app_pid="$(adb shell pidof -s "$PACKAGE" | tr -d '\r' || true)"
-    [[ "$app_pid" =~ ^[0-9]+$ ]] || { echo "Application process exited during $phase"; capture_logs; return 1; }
+    [[ "$app_pid" == "$LAUNCH_PID" ]] || { echo "Application process exited during $phase"; capture_logs; return 1; }
     if adb logcat -b crash -d | grep -F "Process: $PACKAGE,"; then return 1; fi
     # Record screenshot first so a failed/empty accessibility dump is diagnosable.
     if timeout 8s adb exec-out screencap -p > "$png.tmp" && test -s "$png.tmp"; then
@@ -170,17 +193,45 @@ PYUI
     return 1
   fi
   # The retained screenshot and focus log are from the final successful probe.
-  [[ "$(adb shell pidof -s "$PACKAGE" | tr -d '\r')" == "$ready_pid" ]]
-  adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity)' | grep -F "$PACKAGE"
+  timeout 8s adb exec-out screencap -p > "$DIAG/$phase-stable-screen.png" || return 1
+  python3 -c 'import pathlib,sys; assert pathlib.Path(sys.argv[1]).read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")), "Stable foreground screenshot is not a PNG"' "$DIAG/$phase-stable-screen.png" || return 1
+  [[ "$(adb shell pidof -s "$PACKAGE" | tr -d '\r')" == "$ready_pid" ]] || return 1
+  adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity)' | grep -F "$PACKAGE" || return 1
   if adb logcat -b crash -d | grep -F "Process: $PACKAGE,"; then return 1; fi
   echo "Visible $phase app UI and version verified after $attempt accessibility probe(s)."
 }
+# The Google APIs emulator may kill the app when its system FontsProvider dies.
+# Retry exactly once only when exit-info proves that external dependency killed
+# the exact launched PID. Unknown exits or app crashes still fail immediately.
+launch() {
+  local phase="$1" exit_info="$DIAG/$1-font-provider-exit.log"
+  if launch_once "$phase"; then return 0; fi
+  [[ "${LAUNCH_PID:-}" =~ ^[0-9]+$ ]] || return 1
+  if adb logcat -b crash -d | grep -F "Process: $PACKAGE,"; then return 1; fi
+  timeout 10s adb shell dumpsys activity exit-info "$PACKAGE" > "$exit_info" || return 1
+  if ! python3 - "$exit_info" "$PACKAGE" "$LAUNCH_PID" <<'PYEXIT'
+import pathlib, re, sys
+path, package, pid = sys.argv[1:]
+records = re.split(r'ApplicationExitInfo #\d+:', pathlib.Path(path).read_text(errors='replace'))
+match = any(re.search(r'\bpid=' + re.escape(pid) + r'\b', record)
+            and re.search(r'\bprocess=' + re.escape(package) + r'\s+reason=12 \(DEPENDENCY DIED\)', record)
+            and 'depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent' in record
+            for record in records[1:])
+sys.exit(0 if match else 1)
+PYEXIT
+  then return 1; fi
+  echo "Confirmed emulator FontsProvider dependency death during $phase; one clean cold relaunch allowed."
+  settle_stopped || return 1
+  # The second launch must independently pass both stable foreground probes.
+  launch_once "$phase-font-provider-recovery"
+}
 adb logcat -b crash -c
 adb install -g "$APK"
+settle_stopped
 launch fresh
 adb shell svc wifi disable
 adb shell svc data disable
-adb shell am force-stop "$PACKAGE"
+settle_stopped
 launch offline
 echo 'Fresh install, launcher activity, and offline restart passed.'
 if [[ "$SIGN_REQUIRED" == 'true' ]]; then
@@ -201,15 +252,17 @@ if [[ "$SIGN_REQUIRED" == 'true' ]]; then
   adb shell am start -W -n "$prior_component" | tee "$DIAG/previous-activity.txt"
   grep -q 'Status: ok' "$DIAG/previous-activity.txt"
   sleep 10
-  adb shell am force-stop "$PACKAGE"
   adb shell svc wifi disable
   adb shell svc data disable
+  settle_stopped
   adb install -r -g "$APK"
-  # Let the package manager, launcher icon refresh and replacement broadcasts
-  # finish before testing a clean cold launch. This does not erase app state.
-  sleep 8
-  adb shell am force-stop "$PACKAGE"
-  sleep 2
+  # Package replacement can dispatch asynchronous process-stop broadcasts after adb install returns.
+  # Let the package manager settle before the one cold launch; never retry a process crash.
+  settle_stopped
+  adb shell dumpsys package "$PACKAGE" | grep -F "versionName=$EXPECTED_VERSION"
+  if adb shell pidof "$PACKAGE" | grep -Eq '[0-9]'; then
+    echo "Application did not stop cleanly after upgrade"; exit 1
+  fi
   launch upgrade
   echo 'In-place installation over the latest released APK passed (signing and version ordering).'
 fi

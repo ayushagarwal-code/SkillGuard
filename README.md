@@ -104,7 +104,7 @@ skillguard diff 1 2
 
 ## Mobile App (Android APK & Offline Web App)
 
-SkillGuard ships with a **100% offline mobile app** inside [`mobile/`](mobile/) — available as both an installable **Android APK** (Capacitor `6.2.0`) and an **iPhone / Android PWA** powered by a pure-JavaScript static security engine with `localStorage` persistence and zero external dependencies.
+SkillGuard ships with a **100% offline mobile app** inside [`mobile/`](mobile/) — available as both an installable **Android APK** (Capacitor `6.2.4`) and an **iPhone / Android PWA** powered by a pure-JavaScript static security engine with `localStorage` persistence and zero external dependencies.
 
 ![SkillGuard Mobile Dark Dashboard](docs/mobile-screenshot.png)
 

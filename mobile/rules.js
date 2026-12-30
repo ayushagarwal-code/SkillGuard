@@ -1,8 +1,8 @@
-/* SkillGuard Mobile v1.0.2 — Static security rule catalog, scoring model, and inert demo packages. */
+/* SkillGuard Mobile v1.0.3 — Static security rule catalog, scoring model, and inert demo packages. */
 (function (global) {
   "use strict";
 
-  const APP_VERSION = "1.0.2";
+  const APP_VERSION = "1.0.3";
 
   const SEVERITY_ORDER = Object.freeze({
     critical: 0,

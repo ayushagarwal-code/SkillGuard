@@ -1,4 +1,4 @@
-"""Comprehensive test suite for SkillGuard v1.0.2."""
+"""Comprehensive test suite for SkillGuard v1.0.3."""
 
 from __future__ import annotations
 

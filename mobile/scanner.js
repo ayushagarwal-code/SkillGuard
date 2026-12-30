@@ -1,4 +1,4 @@
-/* SkillGuard Mobile v1.0.2 — Pure-JS offline static scanner, hardened ZIP reader, SHA-256 & exporters. */
+/* SkillGuard Mobile v1.0.3 — Pure-JS offline static scanner, hardened ZIP reader, SHA-256 & exporters. */
 (function (global) {
   "use strict";
 

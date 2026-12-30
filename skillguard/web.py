@@ -153,9 +153,13 @@ def create_app(
             if origin:
                 from urllib.parse import urlsplit
 
-                parsed = urlsplit(origin)
-                origin_host = (parsed.netloc or "").lower()
-                if parsed.scheme not in ("http", "https") or origin_host not in allowed_hosts:
+                try:
+                    parsed = urlsplit(origin)
+                    origin_host = (parsed.netloc or "").lower()
+                    valid_origin = parsed.scheme in ("http", "https") and origin_host in allowed_hosts
+                except ValueError:
+                    valid_origin = False
+                if not valid_origin:
                     return jsonify({"error": "Cross-origin request rejected."}), 403  # type: ignore[return-value]
 
             expected = session.get("_csrf_token")
@@ -164,7 +168,7 @@ def create_app(
                 or request.form.get("csrf_token")
                 or ""
             )
-            if not isinstance(expected, str) or not provided or not hmac.compare_digest(expected, provided):
+            if not isinstance(expected, str) or not provided or not hmac.compare_digest(expected.encode("utf-8"), provided.encode("utf-8")):
                 return jsonify({"error": "Missing or invalid CSRF token."}), 403  # type: ignore[return-value]
         return None
 

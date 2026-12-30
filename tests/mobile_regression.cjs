@@ -23,4 +23,6 @@ assert.equal(limited.verdict,"review");
 assert.equal(limited.disabled_rule_count,1);
 assert.ok(limited.coverage_limited);
 assert.equal(S.scanText("a".repeat(4001),"a.txt").verdict,"review");
+for (const bad of ["(a|aa)+$", "a+a+a+$", "(a?)+$"]) assert.throws(() => R.validateSafePattern(bad,"regex"));
+R.validateSafePattern("\\btoken_[a-z0-9]{4,16}\\b","regex");
 console.log("SkillGuard mobile regression cases passed");

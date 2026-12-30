@@ -1,8 +1,8 @@
-/* SkillGuard Mobile v1.0.3 — Static security rule catalog, scoring model, and inert demo packages. */
+/* SkillGuard Mobile v1.0.4 — Static security rule catalog, scoring model, and inert demo packages. */
 (function (global) {
   "use strict";
 
-  const APP_VERSION = "1.0.3";
+  const APP_VERSION = "1.0.4";
 
   const SEVERITY_ORDER = Object.freeze({
     critical: 0,
@@ -960,6 +960,7 @@
     let i = 0;
     const n = raw.length;
     let inClass = false;
+    let variableRepeats = 0;
     while (i < n) {
       const ch = raw[i];
       if (ch === "\\") {
@@ -998,7 +999,13 @@
         i += 1;
         continue;
       }
+      if (ch === "|") stack[stack.length - 1] = true;
+      if (ch === "?" && !(i && raw[i - 1] === "(")) {
+        stack[stack.length - 1] = true;
+        variableRepeats += 1;
+      }
       if (ch === "+" || ch === "*") {
+        variableRepeats += 1;
         const nxt = i + 1 < n ? raw[i + 1] : "";
         if (nxt === "+" || nxt === "*") {
           throw new Error("Stacked quantifiers are not allowed.");
@@ -1008,6 +1015,7 @@
         const close = raw.indexOf("}", i);
         if (close !== -1 && /^\{\d+(?:,\d*)?\}$/.test(raw.slice(i, close + 1))) {
           stack[stack.length - 1] = true;
+          if (raw.slice(i, close + 1).includes(",")) variableRepeats += 1;
           i = close + 1;
           continue;
         }
@@ -1015,6 +1023,7 @@
       i += 1;
     }
 
+    if (variableRepeats > 1) throw new Error("Multiple variable repetitions are not permitted in custom regex. Split the rule into simpler patterns.");
     try {
       return new RegExp(raw, flags);
     } catch (err) {

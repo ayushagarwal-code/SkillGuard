@@ -1,8 +1,8 @@
 "use strict";
 
-/* SkillGuard Mobile v1.0.3 — 100% offline cache-first service worker. */
+/* SkillGuard Mobile v1.0.4 — 100% offline cache-first service worker. */
 
-const CACHE_NAME = "skillguard-mobile-v1.0.3-r3-g1";
+const CACHE_NAME = "skillguard-mobile-v1.0.4-r3-g1";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const PRECACHE_ASSETS = [
   "./scanner.js",
   "./store.js",
   "./app.js",
+  "./updates.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",
@@ -26,7 +27,6 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .then(() => self.skipWaiting())
   );
 });
 
@@ -57,10 +57,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   /* Strict same-origin only: never proxy or fetch external origins. */
-  if (reqUrl.origin !== self.location.origin) return;
+  if (reqUrl.origin !== self.location.origin || !reqUrl.href.startsWith(self.registration.scope)) return;
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
+    caches.open(CACHE_NAME).then(cache => cache.match(req, { ignoreSearch: true })).then((cached) => {
       if (cached) return cached;
 
       return fetch(req)
@@ -75,10 +75,14 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() => {
           if (req.mode === "navigate") {
-            return caches.match("./index.html");
+            return caches.open(CACHE_NAME).then(cache => cache.match("./index.html"));
           }
           return new Response("Offline", { status: 503, statusText: "Offline" });
         });
     })
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "APPLY_UPDATE") event.waitUntil(self.skipWaiting());
 });

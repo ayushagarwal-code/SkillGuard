@@ -747,6 +747,7 @@ def validate_safe_pattern(
     i = 0
     n = len(raw)
     in_class = False
+    variable_repeats = 0
     while i < n:
         ch = raw[i]
         if ch == "\\":
@@ -779,7 +780,13 @@ def validate_safe_pattern(
                     stack[-1] = True
             i += 1
             continue
+        if ch == "|":
+            stack[-1] = True  # Repetition of ambiguous branches can backtrack exponentially.
+        if ch == "?" and not (i and raw[i - 1] == "("):
+            stack[-1] = True
+            variable_repeats += 1
         if ch in ("+", "*"):
+            variable_repeats += 1
             # Reject adjacent quantifiers like a++ or a*+
             nxt = raw[i + 1] if i + 1 < n else ""
             if nxt in ("+", "*"):
@@ -789,10 +796,14 @@ def validate_safe_pattern(
             close = raw.find("}", i)
             if close != -1 and re.match(r"^\{\d+(?:,\d*)?\}$", raw[i : close + 1]):
                 stack[-1] = True
+                if "," in raw[i : close + 1]:
+                    variable_repeats += 1
                 i = close + 1
                 continue
         i += 1
 
+    if variable_repeats > 1:
+        raise ValueError("Multiple variable repetitions are not permitted in custom regex. Split the rule into simpler patterns.")
     try:
         return re.compile(raw, flags)
     except re.error as exc:

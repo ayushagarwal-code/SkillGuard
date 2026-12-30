@@ -864,7 +864,7 @@ def _finalize_result(
     package_sha256 = pkg_hasher.hexdigest()
 
     return {
-        "schema_version": "1.0.3",
+        "schema_version": "1.0.4",
         "scanned_at": _utc_now(),
         "source_type": source_type,
         "target_name": target_name,
@@ -1084,8 +1084,13 @@ def scan_zip_bytes(
         if len(infos) > MAX_ZIP_ENTRIES:
             raise ScanError(f"ZIP archive rejected: exceeds {MAX_ZIP_ENTRIES} entry cap ({len(infos)} entries).")
 
+        seen_names = set()
         for info in infos:
             member_name = _validate_zip_member_name(info.filename)
+            logical_name = _normalize_rel_path(member_name)
+            if logical_name in seen_names:
+                raise ScanError(f"ZIP archive rejected: duplicate logical entry path ({logical_name}).")
+            seen_names.add(logical_name)
             unix_mode = (info.external_attr >> 16) & 0xFFFF
             if stat.S_ISLNK(unix_mode):
                 raise ScanError(f"ZIP archive rejected: symbolic link entry detected ({member_name}).")

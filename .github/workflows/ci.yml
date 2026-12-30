@@ -45,3 +45,6 @@ jobs:
 
       - name: Mobile regression cases
         run: node tests/mobile_regression.cjs
+
+      - name: Offline update UX and cache isolation regression
+        run: node tests/update_regression.cjs

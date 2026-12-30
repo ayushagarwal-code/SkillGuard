@@ -1,4 +1,4 @@
-/* SkillGuard Mobile v1.0.3 — Warm Charcoal-Obsidian Dark & Alabaster Light
+/* SkillGuard Mobile v1.0.4 — Warm Charcoal-Obsidian Dark & Alabaster Light
  * Zero inline styles, zero external CDNs, WCAG AA >= 4.5:1 contrast across both themes.
  */
 
@@ -1765,3 +1765,7 @@ html[data-theme="light"] .grad-danger {
 .pct-98 { width: 98%; }
 .pct-99 { width: 99%; }
 .pct-100 { width: 100%; }
+
+.release-update-info { margin: 0.5rem 0; font-size: 0.85rem; }
+.release-update-info a { color: inherit; text-decoration: underline; }
+.release-update-info button { margin: 0.25rem; }

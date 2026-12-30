@@ -1,4 +1,4 @@
-/* SkillGuard Mobile v1.0.3 — Pure-JS offline static scanner, hardened ZIP reader, SHA-256 & exporters. */
+/* SkillGuard Mobile v1.0.4 — Pure-JS offline static scanner, hardened ZIP reader, SHA-256 & exporters. */
 (function (global) {
   "use strict";
 
@@ -1134,6 +1134,7 @@
     let totalCompressed = 0;
     let totalUncompressed = 0;
     let ptr = cdOffset;
+    const seenNames = new Set();
 
     for (let idx = 0; idx < totalEntries; idx += 1) {
       if (ptr + 46 > bytes.length) {
@@ -1160,6 +1161,9 @@
       ptr = headerEnd;
 
       const memberName = validateZipMemberName(rawName);
+      const logicalName = normalizeRelPath(memberName);
+      if (seenNames.has(logicalName)) throw new Error("ZIP archive rejected: duplicate logical entry path (" + logicalName + ").");
+      seenNames.add(logicalName);
       const unixMode = (extAttr >>> 16) & 0xffff;
       if ((unixMode & 0o170000) === 0o120000) {
         throw new Error("ZIP archive rejected: symbolic link entry detected (" + memberName + ").");

@@ -2,6 +2,11 @@
 
 All notable changes to SkillGuard are documented in this file.
 
+## [1.0.4] - 2026-12-30
+
+- Reject ambiguous repeated regex patterns and duplicate ZIP path identities; fail closed on malformed requests.
+- Add manual release link and opt-in PWA update reload.
+
 ## [1.0.3] - 2026-12-30
 
 - Bound folder reads before allocating aggregate buffers; refuse non-regular files and cap actual reads against concurrent file growth.

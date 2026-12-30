@@ -1,4 +1,4 @@
-/* SkillGuard Mobile v1.0.2 — localStorage persistence for history, suppressions, rule overrides & custom rules. */
+/* SkillGuard Mobile v1.0.3 — localStorage persistence for history, suppressions, rule overrides & custom rules. */
 (function (global) {
   "use strict";
 

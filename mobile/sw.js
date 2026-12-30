@@ -1,8 +1,8 @@
 "use strict";
 
-/* SkillGuard Mobile v1.0.2 — 100% offline cache-first service worker. */
+/* SkillGuard Mobile v1.0.3 — 100% offline cache-first service worker. */
 
-const CACHE_NAME = "skillguard-mobile-v1.0.2-r3-g1";
+const CACHE_NAME = "skillguard-mobile-v1.0.3-r3-g1";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",

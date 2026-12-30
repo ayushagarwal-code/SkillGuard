@@ -864,7 +864,7 @@ def _finalize_result(
     package_sha256 = pkg_hasher.hexdigest()
 
     return {
-        "schema_version": "1.0.2",
+        "schema_version": "1.0.3",
         "scanned_at": _utc_now(),
         "source_type": source_type,
         "target_name": target_name,
@@ -1145,6 +1145,20 @@ def _is_windows_device_name(path_str: str) -> bool:
     return False
 
 
+def _read_regular_capped(path: str, limit: int) -> bytes:
+    """Reject non-regular files and cap actual reads even if a file grows after stat."""
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path, flags)
+    with os.fdopen(fd, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise OSError("Not a regular file")
+        blob = stream.read(limit + 1)
+    if len(blob) > limit:
+        raise OSError("File exceeds scan size limit")
+    return blob
+
+
 def scan_folder(
     folder_path: str | Path,
     *,
@@ -1172,9 +1186,12 @@ def scan_folder(
             size = os.path.getsize(resolved)
             if size > MAX_ZIP_BYTES:
                 raise ScanError(f"ZIP file exceeds the {MAX_ZIP_BYTES // (1024 * 1024)} MB safety cap.")
-            with open(resolved, "rb") as fh:
-                return scan_zip_bytes(
-                    fh.read(),
+            try:
+                blob = _read_regular_capped(resolved, MAX_ZIP_BYTES)
+            except OSError as exc:
+                raise ScanError(f"Cannot safely read ZIP file: {exc}") from exc
+            return scan_zip_bytes(
+                    blob,
                     archive_name=os.path.basename(resolved),
                     policy_profile=policy_profile,
                     disabled_rules=disabled_rules,
@@ -1186,8 +1203,10 @@ def scan_folder(
         size = os.path.getsize(resolved)
         if size > MAX_SINGLE_FILE_BYTES:
             raise ScanError("File exceeds the 2 MB single-file scan limit.")
-        with open(resolved, "rb") as fh:
-            blob = fh.read()
+        try:
+            blob = _read_regular_capped(resolved, MAX_SINGLE_FILE_BYTES)
+        except OSError as exc:
+            raise ScanError(f"Cannot safely read file: {exc}") from exc
         return _scan_entries(
             [(os.path.basename(resolved), blob)],
             source_type="folder",
@@ -1206,6 +1225,8 @@ def scan_folder(
     entries: List[Tuple[str, bytes]] = []
     warnings: List[str] = []
     count = 0
+    total_bytes = 0
+    exhausted = False
 
     for dirpath, dirnames, filenames in os.walk(root_real, followlinks=False):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
@@ -1213,6 +1234,7 @@ def scan_folder(
             if count >= MAX_ZIP_ENTRIES:
                 warnings.append(f"Reached {MAX_ZIP_ENTRIES} file limit; remaining files skipped.")
                 break
+            count += 1
             full_path = os.path.join(dirpath, fname)
             if os.path.islink(full_path):
                 warnings.append(f"Skipped symbolic link: {os.path.relpath(full_path, root_real)}")
@@ -1231,12 +1253,17 @@ def scan_folder(
                 if size > MAX_SINGLE_FILE_BYTES:
                     warnings.append(f"Skipped oversized file (>2 MB): {rel}")
                     continue
-                with open(file_real, "rb") as fh:
-                    entries.append((rel, fh.read()))
-                count += 1
+                remaining = MAX_TOTAL_TEXT_BYTES - total_bytes
+                if remaining <= 0 or size > remaining:
+                    warnings.append("Reached aggregate scan byte limit; remaining files skipped.")
+                    exhausted = True
+                    break
+                blob = _read_regular_capped(file_real, min(MAX_SINGLE_FILE_BYTES, remaining))
+                entries.append((rel, blob))
+                total_bytes += len(blob)
             except OSError as exc:
                 warnings.append(f"Skipped unreadable file ({exc}): {rel}")
-        if count >= MAX_ZIP_ENTRIES:
+        if count >= MAX_ZIP_ENTRIES or exhausted:
             break
 
     return _scan_entries(

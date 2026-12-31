@@ -1,6 +1,6 @@
 {
   "name": "skillguard-mobile",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "SkillGuard 100% offline AI Skill, Plugin & MCP Server Security Auditor (PWA and Capacitor Android wrapper)",
   "scripts": {

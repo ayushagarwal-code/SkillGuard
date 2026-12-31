@@ -366,20 +366,28 @@
       return S.sha256Hex((f.rule_id || "") + "|" + (f.file || "") + "|" + (f.snippet || ""));
     }
 
-    const mapA = {};
-    const mapB = {};
-    for (const f of scanA.findings || []) mapA[keyFor(f)] = f;
-    for (const f of scanB.findings || []) mapB[keyFor(f)] = f;
-
-    const added = [];
-    const removed = [];
-    const persisting = [];
-    for (const [k, f] of Object.entries(mapB)) {
-      if (Object.prototype.hasOwnProperty.call(mapA, k)) persisting.push(f);
-      else added.push(f);
+    function group(scan) {
+      const groups = new Map();
+      for (const f of scan.findings || []) {
+        const k = keyFor(f);
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(f);
+      }
+      return groups;
     }
-    for (const [k, f] of Object.entries(mapA)) {
-      if (!Object.prototype.hasOwnProperty.call(mapB, k)) removed.push(f);
+    const mapA = group(scanA), mapB = group(scanB);
+    const added = [], removed = [], persisting = [];
+    const groupCounts = {added: 0, removed: 0, persisting: 0};
+    for (const k of new Set([...mapA.keys(), ...mapB.keys()])) {
+      const a = mapA.get(k) || [], b = mapB.get(k) || [];
+      const linesA = new Set(a.map(f => f.line)), linesB = new Set(b.map(f => f.line));
+      a.sort((x,y) => Number(linesB.has(y.line)) - Number(linesB.has(x.line)));
+      b.sort((x,y) => Number(linesA.has(y.line)) - Number(linesA.has(x.line)));
+      const shared = Math.min(a.length, b.length);
+      groupCounts[shared ? "persisting" : a.length ? "removed" : "added"]++;
+      persisting.push(...b.slice(0, shared));
+      added.push(...b.slice(shared));
+      removed.push(...a.slice(shared));
     }
 
     const sorter = (a, b) => {
@@ -410,6 +418,7 @@
       added,
       removed,
       persisting,
+      group_counts: groupCounts,
       counts: {
         added: added.length,
         removed: removed.length,

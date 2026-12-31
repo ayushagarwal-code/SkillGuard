@@ -77,6 +77,7 @@ def _format_diff(diff: Dict[str, object]) -> str:
         "-" * 60,
         f"Trust Score : {a['trust_score']} -> {b['trust_score']} ({sign}{delta})",
         f"Findings    : +{counts['added']} new | -{counts['removed']} fixed | {counts['persisting']} persisting",
+        f"Groups      : +{diff['group_counts']['added']} new | -{diff['group_counts']['removed']} fixed",
         f"Integrity   : Package hash changed = {man['package_hash_changed']} "
         f"(+{len(man['files_added'])} added, -{len(man['files_removed'])} removed, {len(man['files_modified'])} modified)",
         "-" * 60,

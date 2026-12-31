@@ -2,6 +2,10 @@
 
 All notable changes to SkillGuard are documented in this file.
 
+## [1.0.5] - 2026-12-31
+
+- Explain score changes by counting repeated matches separately from finding groups, while preserving comparisons when lines move.
+
 ## [1.0.4] - 2026-12-30
 
 - Reject ambiguous repeated regex patterns and duplicate ZIP path identities; fail closed on malformed requests.

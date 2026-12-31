@@ -26,3 +26,19 @@ assert.equal(S.scanText("a".repeat(4001),"a.txt").verdict,"review");
 for (const bad of ["(a|aa)+$", "a+a+a+$", "(a?)+$"]) assert.throws(() => R.validateSafePattern(bad,"regex"));
 R.validateSafePattern("\\btoken_[a-z0-9]{4,16}\\b","regex");
 console.log("SkillGuard mobile regression cases passed");
+
+let saved;
+global.localStorage = {getItem: () => saved, setItem: (_, value) => { saved = value; }};
+require("../mobile/store.js");
+const historyStore = global.SkillGuardStore;
+const saveLines = (...lines) => historyStore.saveScan({
+  findings: lines.map(line => ({line, fingerprint: "same", severity: "low", rule_id: "draft"})),
+  file_manifest: [],
+}).id;
+const single = saveLines(1), pair = saveLines(1, 2), moved = saveLines(2);
+const changed = historyStore.compareScans(single, pair);
+assert.deepEqual(changed.counts, {added: 1, removed: 0, persisting: 1});
+assert.deepEqual(changed.group_counts, {added: 0, removed: 0, persisting: 1});
+assert.equal(changed.added[0].line, 2);
+assert.equal(historyStore.compareScans(pair, single).counts.removed, 1);
+assert.equal(historyStore.compareScans(single, moved).counts.persisting, 1);

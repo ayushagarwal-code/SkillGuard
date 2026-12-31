@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+from . import __version__
 from .rules import (
     BIDI_CODEPOINTS,
     CATEGORY_META,
@@ -864,7 +865,7 @@ def _finalize_result(
     package_sha256 = pkg_hasher.hexdigest()
 
     return {
-        "schema_version": "1.0.4",
+        "schema_version": __version__,
         "scanned_at": _utc_now(),
         "source_type": source_type,
         "target_name": target_name,

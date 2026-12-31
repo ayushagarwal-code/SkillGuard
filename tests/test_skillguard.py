@@ -347,6 +347,20 @@ class StoreReportAndDiffTests(unittest.TestCase):
 
         self.assertTrue(self.store.delete_custom_rule(cr["id"]))
 
+    def test_scan_diff_tracks_repeated_findings_and_moved_lines(self):
+        self.store.add_custom_rule({"title": "Draft note", "pattern": "Update heading"})
+        def save(text):
+            return self.store.save_scan(scan_text(text, custom_rules=self.store.list_custom_rules()))
+        one = save("Update heading")
+        two = save("Update heading\nUpdate heading")
+        moved = save("Introduction\nUpdate heading")
+        diff = self.store.compare_scans(one, two)
+        self.assertEqual(diff["counts"], {"added": 1, "removed": 0, "persisting": 1})
+        self.assertEqual(diff["group_counts"], {"added": 0, "removed": 0, "persisting": 1})
+        self.assertEqual(diff["added"][0]["line"], 2)
+        self.assertEqual(self.store.compare_scans(two, one)["counts"]["removed"], 1)
+        self.assertEqual(self.store.compare_scans(one, moved)["counts"]["persisting"], 1)
+
     def test_history_pin_prune_and_scan_diff_manifest(self) -> None:
         s1_res = scan_text("# Helper\nprint('ok')\n", filename="app.py")
         s1_id = self.store.save_scan(s1_res)

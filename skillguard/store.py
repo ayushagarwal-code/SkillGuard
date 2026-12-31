@@ -259,15 +259,28 @@ class SkillGuardStore:
             raw = f"{f.get('rule_id', '')}|{f.get('file', '')}|{f.get('snippet', '')}"
             return hashlib.sha256(raw.encode("utf-8", errors="replace")).hexdigest()
 
-        map_a: Dict[str, Dict[str, object]] = {_key(f): f for f in findings_a}
-        map_b: Dict[str, Dict[str, object]] = {_key(f): f for f in findings_b}
+        def grouped(rows):
+            groups = {}
+            for finding in rows:
+                groups.setdefault(_key(finding), []).append(finding)
+            return groups
 
-        keys_a = set(map_a)
-        keys_b = set(map_b)
-
-        added = [map_b[k] for k in sorted(keys_b - keys_a)]
-        removed = [map_a[k] for k in sorted(keys_a - keys_b)]
-        persisting = [map_b[k] for k in sorted(keys_a & keys_b)]
+        map_a, map_b = grouped(findings_a), grouped(findings_b)
+        keys_a, keys_b = set(map_a), set(map_b)
+        added, removed, persisting = [], [], []
+        # Pair each occurrence once. Identical locations take precedence,
+        # then a moved line still counts as persisting.
+        for key in sorted(keys_a | keys_b):
+            before = map_a.get(key, [])
+            after = map_b.get(key, [])
+            current = {f.get("line") for f in after}
+            previous = {f.get("line") for f in before}
+            before.sort(key=lambda f: f.get("line") not in current)
+            after.sort(key=lambda f: f.get("line") not in previous)
+            shared = min(len(before), len(after))
+            persisting.extend(after[:shared])
+            added.extend(after[shared:])
+            removed.extend(before[shared:])
 
         added.sort(key=lambda x: (SEVERITY_ORDER.get(str(x.get("severity", "info")), 9), str(x.get("rule_id", ""))))
         removed.sort(key=lambda x: (SEVERITY_ORDER.get(str(x.get("severity", "info")), 9), str(x.get("rule_id", ""))))
@@ -312,6 +325,8 @@ class SkillGuardStore:
             "added": added,
             "removed": removed,
             "persisting": persisting,
+            "group_counts": {"added": len(keys_b - keys_a), "removed": len(keys_a - keys_b),
+                             "persisting": len(keys_a & keys_b)},
             "counts": {
                 "added": len(added),
                 "removed": len(removed),

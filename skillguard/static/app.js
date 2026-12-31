@@ -911,6 +911,8 @@
     row.appendChild(el("span", { className: "diff-pill" }, "New: +" + diff.counts.added));
     row.appendChild(el("span", { className: "diff-pill" }, "Fixed: -" + diff.counts.removed));
     row.appendChild(el("span", { className: "diff-pill" }, "Persisting: " + diff.counts.persisting));
+    var groups = diff.group_counts;
+    if (groups) row.appendChild(el("span", { className: "diff-pill" }, "Groups +" + groups.added + " / -" + groups.removed));
     var md = diff.manifest_diff || {};
     row.appendChild(
       el(

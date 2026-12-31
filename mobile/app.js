@@ -635,6 +635,8 @@
     pills.appendChild(el("span", "diff-pill tabular", "New: " + diff.counts.added));
     pills.appendChild(el("span", "diff-pill tabular", "Fixed: " + diff.counts.removed));
     pills.appendChild(el("span", "diff-pill tabular", "Persisting: " + diff.counts.persisting));
+    const groups = diff.group_counts;
+    pills.appendChild(el("span", "diff-pill tabular", "Groups +" + groups.added + " / -" + groups.removed));
     out.appendChild(pills);
 
     const md = diff.manifest_diff;

@@ -4,6 +4,8 @@
 
 SkillGuard inspects local folders, `.zip` archives, pasted `SKILL.md` / script / `mcp.json` / `package.json` snippets, or opt-in GitHub repositories using a fast, zero-LLM static rule engine. It **never executes** scanned code, scripts, or manifests.
 
+![SkillGuard Demo](1798805348229.gif)
+
 ![SkillGuard Dark Dashboard](docs/screenshot.png)
 
 ## Features
